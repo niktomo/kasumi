@@ -8,12 +8,14 @@ use Kasumi\Base36Encoder;
 use Kasumi\Encoder;
 use Kasumi\ScrambledValue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ScrambledValueTest extends TestCase
 {
+    #[Test]
     #[DataProvider('combinableHalves')]
-    public function test_to_int_combines_halves_into_one_integer(int $upper, int $lower, int $expected): void
+    public function to_int_combines_halves_into_one_integer(int $upper, int $lower, int $expected): void
     {
         // Arrange
         $value = new ScrambledValue($upper, $lower, new Base36Encoder);
@@ -36,7 +38,8 @@ class ScrambledValueTest extends TestCase
         ];
     }
 
-    public function test_to_int_throws_when_value_exceeds_php_int_max(): void
+    #[Test]
+    public function to_int_throws_when_value_exceeds_php_int_max(): void
     {
         // Arrange — upper = 2^31 以上は PHP の int（63bit）に収まらない
         $value = new ScrambledValue(0x80000000, 0, new Base36Encoder);
@@ -48,7 +51,8 @@ class ScrambledValueTest extends TestCase
         $value->toInt();
     }
 
-    public function test_to_string_delegates_to_encoder(): void
+    #[Test]
+    public function to_string_delegates_to_encoder(): void
     {
         // Arrange
         $encoder = new class implements Encoder

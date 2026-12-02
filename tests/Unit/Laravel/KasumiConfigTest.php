@@ -8,11 +8,13 @@ use Kasumi\Base36Encoder;
 use Kasumi\ChecksumEncoder;
 use Kasumi\Laravel\KasumiConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class KasumiConfigTest extends TestCase
 {
-    public function test_salt_returns_configured_integer(): void
+    #[Test]
+    public function salt_returns_configured_integer(): void
     {
         // Act
         $salt = KasumiConfig::salt(1234567891);
@@ -21,8 +23,9 @@ class KasumiConfigTest extends TestCase
         $this->assertSame(1234567891, $salt, '整数の salt が設定されていればその値を返すこと');
     }
 
+    #[Test]
     #[DataProvider('missingSalts')]
-    public function test_salt_rejects_missing_value(mixed $value): void
+    public function salt_rejects_missing_value(mixed $value): void
     {
         // Assert
         $this->expectException(\RuntimeException::class);
@@ -44,8 +47,9 @@ class KasumiConfigTest extends TestCase
         ];
     }
 
+    #[Test]
     #[DataProvider('encoderClasses')]
-    public function test_encoder_class_returns_class_implementing_encoder(string $class): void
+    public function encoder_class_returns_class_implementing_encoder(string $class): void
     {
         // Act
         $result = KasumiConfig::encoderClass($class);
@@ -63,8 +67,9 @@ class KasumiConfigTest extends TestCase
         ];
     }
 
+    #[Test]
     #[DataProvider('invalidEncoderClasses')]
-    public function test_encoder_class_rejects_value_not_implementing_encoder(mixed $value, string $expectedMessage): void
+    public function encoder_class_rejects_value_not_implementing_encoder(mixed $value, string $expectedMessage): void
     {
         // Assert
         $this->expectException(\RuntimeException::class);

@@ -6,12 +6,14 @@ namespace Kasumi\Tests\Unit\Laravel;
 
 use Kasumi\Laravel\Console\EnvFile;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class EnvFileTest extends TestCase
 {
+    #[Test]
     #[DataProvider('saltPresence')]
-    public function test_has_salt_detects_only_an_active_salt_line(string $content, bool $expected): void
+    public function has_salt_detects_only_an_active_salt_line(string $content, bool $expected): void
     {
         // Act
         $result = EnvFile::hasSalt($content);
@@ -33,8 +35,9 @@ class EnvFileTest extends TestCase
         ];
     }
 
+    #[Test]
     #[DataProvider('rewrites')]
-    public function test_with_salt_sets_salt_line(string $content, string $expected): void
+    public function with_salt_sets_salt_line(string $content, string $expected): void
     {
         // Act
         $result = EnvFile::withSalt($content, 7);

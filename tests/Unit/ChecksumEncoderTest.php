@@ -8,6 +8,7 @@ use Kasumi\Base36Encoder;
 use Kasumi\ChecksumEncoder;
 use Kasumi\Encoder;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ChecksumEncoderTest extends TestCase
@@ -24,8 +25,9 @@ class ChecksumEncoderTest extends TestCase
     // 出力長
     // -------------------------------------------------------------------------
 
+    #[Test]
     #[DataProvider('roundTripValues')]
-    public function test_encoded_string_is_always_19_chars(int $upper, int $lower): void
+    public function encoded_string_is_always_19_chars(int $upper, int $lower): void
     {
         // Act
         $encoded = $this->encoder->encode($upper, $lower);
@@ -42,8 +44,9 @@ class ChecksumEncoderTest extends TestCase
     // ラウンドトリップ
     // -------------------------------------------------------------------------
 
+    #[Test]
     #[DataProvider('roundTripValues')]
-    public function test_encode_then_decode_returns_original(int $upper, int $lower): void
+    public function encode_then_decode_returns_original(int $upper, int $lower): void
     {
         // Act
         $encoded = $this->encoder->encode($upper, $lower);
@@ -72,7 +75,8 @@ class ChecksumEncoderTest extends TestCase
     // 決定論的
     // -------------------------------------------------------------------------
 
-    public function test_encode_is_deterministic(): void
+    #[Test]
+    public function encode_is_deterministic(): void
     {
         // Act
         $first = $this->encoder->encode(0, 99999);
@@ -86,7 +90,8 @@ class ChecksumEncoderTest extends TestCase
     // 異なる入力 → 異なる出力
     // -------------------------------------------------------------------------
 
-    public function test_different_inputs_produce_different_encodings(): void
+    #[Test]
+    public function different_inputs_produce_different_encodings(): void
     {
         // Act
         $a = $this->encoder->encode(0, 1);
@@ -100,8 +105,9 @@ class ChecksumEncoderTest extends TestCase
     // decode: 不正な入力の拒否
     // -------------------------------------------------------------------------
 
+    #[Test]
     #[DataProvider('wrongLengthStrings')]
-    public function test_decode_rejects_string_of_wrong_length(string $input): void
+    public function decode_rejects_string_of_wrong_length(string $input): void
     {
         // Assert
         $this->expectException(\InvalidArgumentException::class);
@@ -125,8 +131,9 @@ class ChecksumEncoderTest extends TestCase
     /**
      * 仕様: 正しい出力のどの 1 文字を書き換えても拒否される（プレフィックス・フィラー・本体の配置に依存しない）。
      */
+    #[Test]
     #[DataProvider('everyPosition')]
-    public function test_decode_rejects_any_single_character_change(int $position): void
+    public function decode_rejects_any_single_character_change(int $position): void
     {
         // Arrange
         $changed = $this->encoder->encode(0, 12345);
@@ -152,7 +159,8 @@ class ChecksumEncoderTest extends TestCase
         return $cases;
     }
 
-    public function test_decode_rejects_non_canonical_body_even_with_matching_checksum(): void
+    #[Test]
+    public function decode_rejects_non_canonical_body_even_with_matching_checksum(): void
     {
         // Arrange — チェックサムは公開アルゴリズムなので、大文字の本体にも正しいチェックサムを付けられる
         $uppercaseInner = new ChecksumEncoder(new class implements Encoder

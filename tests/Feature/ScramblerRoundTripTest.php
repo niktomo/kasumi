@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Config;
 use Kasumi\Laravel\KasumiServiceProvider;
 use Kasumi\Scrambler;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 /**
  * 値ごとの往復（境界値・PHP_INT_MAX 等）は Unit の ScramblerTest で検証する。
@@ -20,7 +21,8 @@ class ScramblerRoundTripTest extends TestCase
         return [KasumiServiceProvider::class];
     }
 
-    public function test_public_id_issued_by_the_app_is_restored_to_the_original_id(): void
+    #[Test]
+    public function public_id_issued_by_the_app_is_restored_to_the_original_id(): void
     {
         // Given: salt を設定したアプリが、DI で受け取った Scrambler で公開 ID を発行している
         Config::set('kasumi.scramble_salt', 1234567891);

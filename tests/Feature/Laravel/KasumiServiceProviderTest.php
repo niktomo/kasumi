@@ -11,6 +11,7 @@ use Kasumi\Laravel\KasumiServiceProvider;
 use Kasumi\Scrambler;
 use Kasumi\Tests\Fixtures\PrefixedEncoder;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 /**
  * KasumiServiceProvider が config・コンテナ・Scrambler をつなぐことを確認する。
@@ -24,7 +25,8 @@ class KasumiServiceProviderTest extends TestCase
         return [KasumiServiceProvider::class];
     }
 
-    public function test_configured_encoder_is_used_by_scrambler_and_bound_as_encoder(): void
+    #[Test]
+    public function configured_encoder_is_used_by_scrambler_and_bound_as_encoder(): void
     {
         // Given: ChecksumEncoder を設定している
         Config::set('kasumi.scramble_salt', 1234567891);
@@ -44,7 +46,8 @@ class KasumiServiceProviderTest extends TestCase
         );
     }
 
-    public function test_custom_encoder_is_resolved_through_the_container(): void
+    #[Test]
+    public function custom_encoder_is_resolved_through_the_container(): void
     {
         // Given: コンストラクタに依存を持つ利用者定義のエンコーダを設定している
         Config::set('kasumi.scramble_salt', 1234567891);
@@ -62,7 +65,8 @@ class KasumiServiceProviderTest extends TestCase
         );
     }
 
-    public function test_resolving_scrambler_without_salt_fails_with_setup_instructions(): void
+    #[Test]
+    public function resolving_scrambler_without_salt_fails_with_setup_instructions(): void
     {
         // Given: .env に KASUMI_SCRAMBLE_SALT が無い（(int) env() は 0）
         Config::set('kasumi.scramble_salt', 0);

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Config;
 use Kasumi\Laravel\Facades\Kasumi;
 use Kasumi\Laravel\KasumiServiceProvider;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 class KasumiFacadeTest extends TestCase
 {
@@ -17,7 +18,8 @@ class KasumiFacadeTest extends TestCase
         return [KasumiServiceProvider::class];
     }
 
-    public function test_facade_issues_and_restores_public_ids(): void
+    #[Test]
+    public function facade_issues_and_restores_public_ids(): void
     {
         // Given: salt が設定されている
         Config::set('kasumi.scramble_salt', 1234567891);

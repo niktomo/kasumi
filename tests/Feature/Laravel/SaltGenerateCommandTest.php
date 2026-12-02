@@ -9,6 +9,7 @@ use Illuminate\Testing\PendingCommand;
 use Kasumi\Laravel\KasumiServiceProvider;
 use Kasumi\Scrambler;
 use Orchestra\Testbench\TestCase;
+use PHPUnit\Framework\Attributes\Test;
 
 /**
  * kasumi:salt:generate が salt 生成・.env 書き込みをつなぐことを確認する。
@@ -62,7 +63,8 @@ class SaltGenerateCommandTest extends TestCase
         return (int) $matches[1];
     }
 
-    public function test_generated_salt_is_written_to_env_and_accepted_by_scrambler(): void
+    #[Test]
+    public function generated_salt_is_written_to_env_and_accepted_by_scrambler(): void
     {
         // When
         $this->runArtisan('kasumi:salt:generate')->assertSuccessful();
@@ -76,7 +78,8 @@ class SaltGenerateCommandTest extends TestCase
         );
     }
 
-    public function test_show_option_prints_salt_without_touching_env(): void
+    #[Test]
+    public function show_option_prints_salt_without_touching_env(): void
     {
         // When
         $this->runArtisan('kasumi:salt:generate', ['--show' => true])
@@ -87,7 +90,8 @@ class SaltGenerateCommandTest extends TestCase
         $this->assertSame('', File::get($this->envPath), '--show では .env を変更しないこと');
     }
 
-    public function test_force_option_replaces_existing_salt_without_confirmation(): void
+    #[Test]
+    public function force_option_replaces_existing_salt_without_confirmation(): void
     {
         // Given: 既に salt が設定されている
         File::put($this->envPath, "KASUMI_SCRAMBLE_SALT=1234567891\n");

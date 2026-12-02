@@ -6,6 +6,7 @@ namespace Kasumi\Tests\Unit;
 
 use Kasumi\Base36Encoder;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class Base36EncoderTest extends TestCase
@@ -22,8 +23,9 @@ class Base36EncoderTest extends TestCase
      * @param  int  $upper  上位32bit
      * @param  int  $lower  下位32bit
      */
+    #[Test]
     #[DataProvider('values')]
-    public function test_encode_then_decode_returns_original(int $upper, int $lower, string $expected): void
+    public function encode_then_decode_returns_original(int $upper, int $lower, string $expected): void
     {
         // Act
         $encoded = $this->encoder->encode($upper, $lower);
@@ -52,8 +54,9 @@ class Base36EncoderTest extends TestCase
         ];
     }
 
+    #[Test]
     #[DataProvider('lengthValues')]
-    public function test_encoded_string_is_always_14_chars(int $upper, int $lower): void
+    public function encoded_string_is_always_14_chars(int $upper, int $lower): void
     {
         // Act
         $encoded = $this->encoder->encode($upper, $lower);
@@ -78,8 +81,9 @@ class Base36EncoderTest extends TestCase
         ];
     }
 
+    #[Test]
     #[DataProvider('nonCanonicalStrings')]
-    public function test_decode_rejects_non_canonical_string(string $input): void
+    public function decode_rejects_non_canonical_string(string $input): void
     {
         // Assert
         $this->expectException(\InvalidArgumentException::class);
@@ -107,7 +111,8 @@ class Base36EncoderTest extends TestCase
         ];
     }
 
-    public function test_decode_accepts_maximum_halves(): void
+    #[Test]
+    public function decode_accepts_maximum_halves(): void
     {
         // Act
         [$upper, $lower] = $this->encoder->decode('1z141z31z141z3');

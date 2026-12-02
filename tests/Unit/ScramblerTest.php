@@ -9,6 +9,7 @@ use Kasumi\ChecksumEncoder;
 use Kasumi\ScrambledValue;
 use Kasumi\Scrambler;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ScramblerTest extends TestCase
@@ -24,8 +25,9 @@ class ScramblerTest extends TestCase
     }
 
     /** @param non-negative-int $n */
+    #[Test]
     #[DataProvider('integers')]
-    public function test_scramble_is_involutory(int $n): void
+    public function scramble_is_involutory(int $n): void
     {
         // Act — ScrambledValue を直接渡すことで toInt() の overflow を回避
         $result = $this->scrambler->scramble($this->scrambler->scramble($n))->toInt();
@@ -55,8 +57,9 @@ class ScramblerTest extends TestCase
     }
 
     /** @param positive-int $n */
+    #[Test]
     #[DataProvider('nonFixedPointIntegers')]
-    public function test_scramble_produces_different_value(int $n): void
+    public function scramble_produces_different_value(int $n): void
     {
         // Arrange — n < 2^32 なので identity encoding は encode(0, n)
         $encoder = new Base36Encoder;
@@ -79,7 +82,8 @@ class ScramblerTest extends TestCase
         ];
     }
 
-    public function test_scramble_zero_is_fixed_point(): void
+    #[Test]
+    public function scramble_zero_is_fixed_point(): void
     {
         // Act
         $result = $this->scrambler->scramble(0)->toInt();
@@ -88,7 +92,8 @@ class ScramblerTest extends TestCase
         $this->assertSame(0, $result, 'scramble(0) = 0 （trivial fixed point）であること');
     }
 
-    public function test_scramble_is_deterministic(): void
+    #[Test]
+    public function scramble_is_deterministic(): void
     {
         // Arrange
         $n = 99999;
@@ -101,7 +106,8 @@ class ScramblerTest extends TestCase
         $this->assertSame($first, $second, '同じ入力に対して常に同じ値を返すこと');
     }
 
-    public function test_scramble_throws_for_negative(): void
+    #[Test]
+    public function scramble_throws_for_negative(): void
     {
         // Assert (expectException は Act の前に宣言する必要がある)
         $this->expectException(\InvalidArgumentException::class);
@@ -111,7 +117,8 @@ class ScramblerTest extends TestCase
         $this->scrambler->scramble(-1);
     }
 
-    public function test_involutory_with_another_salt(): void
+    #[Test]
+    public function involutory_with_another_salt(): void
     {
         // Arrange
         $scrambler = Scrambler::fromSalt(1234567891);
@@ -128,7 +135,8 @@ class ScramblerTest extends TestCase
         );
     }
 
-    public function test_to_string_uses_encoder(): void
+    #[Test]
+    public function to_string_uses_encoder(): void
     {
         // Arrange
         $scrambler = Scrambler::fromSalt(self::SALT, new Base36Encoder);
@@ -144,7 +152,8 @@ class ScramblerTest extends TestCase
         );
     }
 
-    public function test_scramble_accepts_scrambled_value_as_input(): void
+    #[Test]
+    public function scramble_accepts_scrambled_value_as_input(): void
     {
         // Arrange
         $original = 12345;
@@ -161,8 +170,9 @@ class ScramblerTest extends TestCase
         );
     }
 
+    #[Test]
     #[DataProvider('invalidSalts')]
-    public function test_constructor_rejects_invalid_salt(int $salt, string $expectedMessage): void
+    public function constructor_rejects_invalid_salt(int $salt, string $expectedMessage): void
     {
         // Assert
         $this->expectException(\InvalidArgumentException::class);
@@ -184,8 +194,9 @@ class ScramblerTest extends TestCase
         ];
     }
 
+    #[Test]
     #[DataProvider('boundarySalts')]
-    public function test_constructor_accepts_32bit_boundary_salt(int $salt): void
+    public function constructor_accepts_32bit_boundary_salt(int $salt): void
     {
         // Act
         $scrambler = Scrambler::fromSalt($salt);
@@ -208,8 +219,9 @@ class ScramblerTest extends TestCase
     }
 
     /** @param non-negative-int $n */
+    #[Test]
     #[DataProvider('integers')]
-    public function test_unscramble_returns_original_integer(int $n): void
+    public function unscramble_returns_original_integer(int $n): void
     {
         // Arrange
         $encoded = (string) $this->scrambler->scramble($n);
@@ -221,7 +233,8 @@ class ScramblerTest extends TestCase
         $this->assertSame($n, $result, "エンコード済み文字列 {$encoded} から元の {$n} に戻ること");
     }
 
-    public function test_unscramble_decodes_with_the_scramblers_own_encoder(): void
+    #[Test]
+    public function unscramble_decodes_with_the_scramblers_own_encoder(): void
     {
         // Arrange
         $scrambler = Scrambler::fromSalt(self::SALT, new ChecksumEncoder(new Base36Encoder));
@@ -238,7 +251,8 @@ class ScramblerTest extends TestCase
         );
     }
 
-    public function test_unscramble_rejects_non_canonical_string(): void
+    #[Test]
+    public function unscramble_rejects_non_canonical_string(): void
     {
         // Arrange
         $uppercased = strtoupper((string) $this->scrambler->scramble(42));
@@ -251,7 +265,8 @@ class ScramblerTest extends TestCase
         $this->scrambler->unscramble($uppercased);
     }
 
-    public function test_unscramble_rejects_string_that_does_not_map_to_a_php_int(): void
+    #[Test]
+    public function unscramble_rejects_string_that_does_not_map_to_a_php_int(): void
     {
         // Arrange — 元の値の上位 half が 2^31 以上 = PHP_INT_MAX を超える。scramble(int) からは生成されない文字列
         $encoder = new Base36Encoder;
