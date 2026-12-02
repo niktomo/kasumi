@@ -7,49 +7,41 @@ namespace Kasumi\Tests\Unit;
 use Kasumi\Base36Encoder;
 use Kasumi\Encoder;
 use Kasumi\ScrambledValue;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ScrambledValueTest extends TestCase
 {
-    public function test_to_int_returns_combined_value(): void
-    {
-        // Arrange — (upper=0, lower=12345) → 0 << 32 | 12345 = 12345
-        $value = new ScrambledValue(0, 12345, new Base36Encoder);
-
-        // Act
-        $result = $value->toInt();
-
-        // Assert
-        $this->assertSame(12345, $result, 'toInt() が upper<<32|lower の値を返すこと');
-    }
-
-    public function test_to_int_with_zero(): void
+    #[Test]
+    #[DataProvider('combinableHalves')]
+    public function to_int_combines_halves_into_one_integer(int $upper, int $lower, int $expected): void
     {
         // Arrange
-        $value = new ScrambledValue(0, 0, new Base36Encoder);
+        $value = new ScrambledValue($upper, $lower, new Base36Encoder);
 
         // Act
         $result = $value->toInt();
 
         // Assert
-        $this->assertSame(0, $result, 'toInt() が 0 を返すこと');
+        $this->assertSame($expected, $result, "toInt() が upper={$upper}, lower={$lower} を 1 つの整数 {$expected} として返すこと");
     }
 
-    public function test_to_int_with_max_int(): void
+    /** @return array<string, array{0: int, 1: int, 2: int}> */
+    public static function combinableHalves(): array
     {
-        // Arrange — PHP_INT_MAX = 0x7FFFFFFF_FFFFFFFF
-        $value = new ScrambledValue(0x7FFFFFFF, 0xFFFFFFFF, new Base36Encoder);
-
-        // Act
-        $result = $value->toInt();
-
-        // Assert
-        $this->assertSame(PHP_INT_MAX, $result, 'toInt() が PHP_INT_MAX を返すこと');
+        return [
+            'zero' => [0, 0, 0],
+            'lower only' => [0, 12345, 12345],
+            'upper only' => [1, 0, 0x100000000],
+            'PHP_INT_MAX' => [0x7FFFFFFF, 0xFFFFFFFF, PHP_INT_MAX],
+        ];
     }
 
-    public function test_to_int_throws_when_upper_exceeds_31_bits(): void
+    #[Test]
+    public function to_int_throws_when_value_exceeds_php_int_max(): void
     {
-        // Arrange — upper = 2^31 → (2^31 << 32) = PHP_INT_MIN（負になる）
+        // Arrange — upper = 2^31 以上は PHP の int（63bit）に収まらない
         $value = new ScrambledValue(0x80000000, 0, new Base36Encoder);
 
         // Assert
@@ -59,16 +51,19 @@ class ScrambledValueTest extends TestCase
         $value->toInt();
     }
 
-    public function test_to_string_delegates_to_encoder(): void
+    #[Test]
+    public function to_string_delegates_to_encoder(): void
     {
         // Arrange
         $encoder = new class implements Encoder
         {
+            #[\Override]
             public function encode(int $upper, int $lower): string
             {
                 return "encoded:{$upper},{$lower}";
             }
 
+            #[\Override]
             public function decode(string $s): array
             {
                 return [0, 0];
@@ -80,25 +75,6 @@ class ScrambledValueTest extends TestCase
         $result = (string) $value;
 
         // Assert
-        $this->assertSame('encoded:1,42', $result, '__toString() が Encoder::encode(upper, lower) に委譲すること');
-    }
-
-    public function test_implements_stringable(): void
-    {
-        // Arrange
-        $value = new ScrambledValue(0, 1, new Base36Encoder);
-
-        // Assert
-        $this->assertInstanceOf(\Stringable::class, $value, 'Stringable インターフェースを実装していること');
-    }
-
-    public function test_upper_and_lower_are_publicly_readable(): void
-    {
-        // Arrange
-        $value = new ScrambledValue(123, 456, new Base36Encoder);
-
-        // Assert
-        $this->assertSame(123, $value->upper, 'upper プロパティが読み取れること');
-        $this->assertSame(456, $value->lower, 'lower プロパティが読み取れること');
+        $this->assertSame('encoded:1,42', $result, '文字列化すると Encoder::encode(upper, lower) の結果になること');
     }
 }

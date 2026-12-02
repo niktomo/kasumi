@@ -5,34 +5,29 @@ declare(strict_types=1);
 namespace Kasumi\Tests\Unit;
 
 use Kasumi\Base36Encoder;
+use Kasumi\ChecksumEncoder;
 use Kasumi\ScrambledValue;
 use Kasumi\Scrambler;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ScramblerTest extends TestCase
 {
-    private const SALT = 3;
+    private const int SALT = 3;
 
     private Scrambler $scrambler;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->scrambler = Scrambler::fromSalt(self::SALT);
     }
 
-    public function test_scramble_returns_scrambled_value(): void
-    {
-        // Act
-        $result = $this->scrambler->scramble(42);
-
-        // Assert
-        $this->assertInstanceOf(ScrambledValue::class, $result, 'ScrambledValue が返ること');
-    }
-
     /** @param non-negative-int $n */
+    #[Test]
     #[DataProvider('integers')]
-    public function test_scramble_is_involutory(int $n): void
+    public function scramble_is_involutory(int $n): void
     {
         // Act — ScrambledValue を直接渡すことで toInt() の overflow を回避
         $result = $this->scrambler->scramble($this->scrambler->scramble($n))->toInt();
@@ -62,8 +57,9 @@ class ScramblerTest extends TestCase
     }
 
     /** @param positive-int $n */
+    #[Test]
     #[DataProvider('nonFixedPointIntegers')]
-    public function test_scramble_produces_different_value(int $n): void
+    public function scramble_produces_different_value(int $n): void
     {
         // Arrange — n < 2^32 なので identity encoding は encode(0, n)
         $encoder = new Base36Encoder;
@@ -86,7 +82,8 @@ class ScramblerTest extends TestCase
         ];
     }
 
-    public function test_scramble_zero_is_fixed_point(): void
+    #[Test]
+    public function scramble_zero_is_fixed_point(): void
     {
         // Act
         $result = $this->scrambler->scramble(0)->toInt();
@@ -95,7 +92,8 @@ class ScramblerTest extends TestCase
         $this->assertSame(0, $result, 'scramble(0) = 0 （trivial fixed point）であること');
     }
 
-    public function test_scramble_is_deterministic(): void
+    #[Test]
+    public function scramble_is_deterministic(): void
     {
         // Arrange
         $n = 99999;
@@ -108,7 +106,8 @@ class ScramblerTest extends TestCase
         $this->assertSame($first, $second, '同じ入力に対して常に同じ値を返すこと');
     }
 
-    public function test_scramble_throws_for_negative(): void
+    #[Test]
+    public function scramble_throws_for_negative(): void
     {
         // Assert (expectException は Act の前に宣言する必要がある)
         $this->expectException(\InvalidArgumentException::class);
@@ -118,7 +117,8 @@ class ScramblerTest extends TestCase
         $this->scrambler->scramble(-1);
     }
 
-    public function test_involutory_with_another_salt(): void
+    #[Test]
+    public function involutory_with_another_salt(): void
     {
         // Arrange
         $scrambler = Scrambler::fromSalt(1234567891);
@@ -135,7 +135,8 @@ class ScramblerTest extends TestCase
         );
     }
 
-    public function test_to_string_uses_encoder(): void
+    #[Test]
+    public function to_string_uses_encoder(): void
     {
         // Arrange
         $scrambler = Scrambler::fromSalt(self::SALT, new Base36Encoder);
@@ -151,7 +152,8 @@ class ScramblerTest extends TestCase
         );
     }
 
-    public function test_scramble_accepts_scrambled_value_as_input(): void
+    #[Test]
+    public function scramble_accepts_scrambled_value_as_input(): void
     {
         // Arrange
         $original = 12345;
@@ -166,5 +168,115 @@ class ScramblerTest extends TestCase
             $unscrambled->toInt(),
             'ScrambledValue を引数に渡すと元の値に戻ること'
         );
+    }
+
+    #[Test]
+    #[DataProvider('invalidSalts')]
+    public function constructor_rejects_invalid_salt(int $salt, string $expectedMessage): void
+    {
+        // Assert
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches($expectedMessage);
+
+        // Act
+        Scrambler::fromSalt($salt);
+    }
+
+    /** @return array<string, array{0: int, 1: string}> */
+    public static function invalidSalts(): array
+    {
+        // 32bit を超える salt は下位 32bit に切り詰められ、別の salt と同じ結果になってしまう
+        return [
+            'even' => [4, '/Salt must be odd/'],
+            'negative odd' => [-1, '/Salt must be in \[1, 4294967295\]/'],
+            'just above 2^32-1' => [0x100000001, '/Salt must be in \[1, 4294967295\]/'],
+            'PHP_INT_MAX' => [PHP_INT_MAX, '/Salt must be in \[1, 4294967295\]/'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('boundarySalts')]
+    public function constructor_accepts_32bit_boundary_salt(int $salt): void
+    {
+        // Act
+        $scrambler = Scrambler::fromSalt($salt);
+
+        // Assert
+        $this->assertSame(
+            42,
+            $scrambler->scramble($scrambler->scramble(42))->toInt(),
+            "salt={$salt}（32bit の境界）でも生成でき involution が成立すること"
+        );
+    }
+
+    /** @return array<string, array{0: int}> */
+    public static function boundarySalts(): array
+    {
+        return [
+            'minimum' => [1],
+            'maximum' => [0xFFFFFFFF],
+        ];
+    }
+
+    /** @param non-negative-int $n */
+    #[Test]
+    #[DataProvider('integers')]
+    public function unscramble_returns_original_integer(int $n): void
+    {
+        // Arrange
+        $encoded = (string) $this->scrambler->scramble($n);
+
+        // Act
+        $result = $this->scrambler->unscramble($encoded);
+
+        // Assert
+        $this->assertSame($n, $result, "エンコード済み文字列 {$encoded} から元の {$n} に戻ること");
+    }
+
+    #[Test]
+    public function unscramble_decodes_with_the_scramblers_own_encoder(): void
+    {
+        // Arrange
+        $scrambler = Scrambler::fromSalt(self::SALT, new ChecksumEncoder(new Base36Encoder));
+        $encoded = (string) $scrambler->scramble(12345);
+
+        // Act
+        $result = $scrambler->unscramble($encoded);
+
+        // Assert
+        $this->assertSame(
+            12345,
+            $result,
+            'ChecksumEncoder を設定した Scrambler は 19 文字の文字列をそのまま復元できること'
+        );
+    }
+
+    #[Test]
+    public function unscramble_rejects_non_canonical_string(): void
+    {
+        // Arrange
+        $uppercased = strtoupper((string) $this->scrambler->scramble(42));
+
+        // Assert
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid encoded ID.');
+
+        // Act
+        $this->scrambler->unscramble($uppercased);
+    }
+
+    #[Test]
+    public function unscramble_rejects_string_that_does_not_map_to_a_php_int(): void
+    {
+        // Arrange — 元の値の上位 half が 2^31 以上 = PHP_INT_MAX を超える。scramble(int) からは生成されない文字列
+        $encoder = new Base36Encoder;
+        $forged = (string) $this->scrambler->scramble(new ScrambledValue(0x80000000, 0, $encoder));
+
+        // Assert
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid encoded ID.');
+
+        // Act
+        $this->scrambler->unscramble($forged);
     }
 }

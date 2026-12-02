@@ -16,30 +16,41 @@ namespace Kasumi;
  * Multiplication mod 2^32 uses 16-bit splitting to avoid overflow:
  *   mulmod32(a, b) = ((aHi×bLo + aLo×bHi & 0xFFFF) << 16 + aLo×bLo) & 0xFFFFFFFF
  *
+ * Salt: an odd integer in [1, 2^32 - 1]. Larger values are rejected rather than truncated,
+ *       because truncation would make different salts produce identical output.
+ *
  * Input range:  [0, PHP_INT_MAX] (63-bit non-negative integers)
  * Output range: [0, 2^64-1] — may exceed PHP_INT_MAX; use ScrambledValue::__toString()
  *               to get the base36 representation, or pass the ScrambledValue back to
  *               scramble() to unscramble (always returns a value within [0, PHP_INT_MAX]).
+ *               To restore an integer from its string form, use unscramble().
  *
  * Note: scramble(0) = 0 (trivial fixed point — avoid passing 0 if this matters).
  */
-final class Scrambler
+final readonly class Scrambler
 {
-    private const MASK32 = 0xFFFFFFFF; // 2^32 - 1
+    private const int MASK32 = 0xFFFFFFFF; // 2^32 - 1
 
-    private readonly int $salt32;
+    /** Largest upper half of a value that fits in PHP_INT_MAX (2^31 - 1). */
+    private const int MAX_UPPER31 = 0x7FFFFFFF;
 
-    private readonly int $inverseSalt32;
+    private int $salt32;
+
+    private int $inverseSalt32;
 
     public function __construct(
         int $salt,
-        private readonly Encoder $encoder = new Base36Encoder,
+        private Encoder $encoder = new Base36Encoder,
     ) {
+        if ($salt < 1 || $salt > self::MASK32) {
+            throw new \InvalidArgumentException("Salt must be in [1, 4294967295], got {$salt}.");
+        }
+
         if ($salt % 2 === 0) {
             throw new \InvalidArgumentException("Salt must be odd, got {$salt}.");
         }
 
-        $this->salt32 = $salt & self::MASK32;
+        $this->salt32 = $salt;
         $this->inverseSalt32 = $this->computeInverse32($this->salt32);
     }
 
@@ -82,6 +93,26 @@ final class Scrambler
         );
     }
 
+    /**
+     * Restore the original integer from a string produced by scramble($n) and cast to string,
+     * using this scrambler's encoder.
+     *
+     * @throws \InvalidArgumentException if $encoded could not have been produced by scramble()
+     *                                   with an integer (rejected by the encoder, or the
+     *                                   restored value exceeds PHP_INT_MAX)
+     */
+    public function unscramble(string $encoded): int
+    {
+        [$upper, $lower] = $this->encoder->decode($encoded);
+        $original = $this->scramble(new ScrambledValue($upper, $lower, $this->encoder));
+
+        if ($original->upper > self::MAX_UPPER31) {
+            throw new \InvalidArgumentException('Invalid encoded ID.');
+        }
+
+        return $original->toInt();
+    }
+
     private function scramble32(int $v): int
     {
         $salted = $this->mulmod32($this->salt32, $v);
@@ -118,13 +149,14 @@ final class Scrambler
 
     /**
      * Compute modular inverse of $a mod 2^32 via Newton–Raphson lifting.
-     * Requires $a to be odd. Runs 31 iterations (correct mod 2^32).
+     * Requires $a to be odd. For odd $a, $a * $a ≡ 1 (mod 8), so $b = $a starts correct to
+     * 3 bits, and each iteration doubles the correct bits: 3 → 6 → 12 → 24 → 48 ≥ 32.
      */
     private function computeInverse32(int $a): int
     {
         $b = $a & self::MASK32;
 
-        for ($i = 0; $i < 31; $i++) {
+        for ($i = 0; $i < 4; $i++) {
             $sub = (2 - $this->mulmod32($a, $b) + self::MASK32 + 1) & self::MASK32;
             $b = $this->mulmod32($b, $sub);
         }

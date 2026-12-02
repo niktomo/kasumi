@@ -9,7 +9,7 @@ $scrambler->scramble(12345);      // ScrambledValue → "00000001x73riz"
 $scrambler->scramble($scrambled); // 12345 に戻る
 ```
 
-エンコードも復号も同じ `scramble()` 一つで完結。専用の decode メソッドは不要です。
+`ScrambledValue` のエンコードも復号も同じ `scramble()` 一つで完結。公開用の文字列 ID から整数に戻すときは `unscramble()` を使います。
 
 ## なぜ使うのか
 
@@ -55,8 +55,10 @@ f(f(x)) = x  （x が [0, PHP_INT_MAX] の全ての値について）
 
 ## 要件
 
-- PHP ^8.2
-- Laravel ^12.0
+- PHP ^8.3（8.3 / 8.4 / 8.5 / 8.6 でテスト済み）
+- Laravel ^13.0
+
+PHP 8.2 や Laravel 12 では 1.x を使ってください: `composer require niktomo/kasumi:^1.0`
 
 ## インストール
 
@@ -85,6 +87,9 @@ echo $result;           // "00000001x73riz"  (base36、常に14文字、salt に
 
 // アンスクランブル — ScrambledValue をそのまま渡す（中間値で toInt() しない）
 $original = Kasumi::scramble($result)->toInt(); // 12345
+
+// 文字列から戻す（URL で受け取った ID など）
+$original = Kasumi::unscramble('00000001x73riz'); // 12345
 ```
 
 ### 依存性注入
@@ -98,10 +103,9 @@ class UserController
 
     public function show(string $encoded): Response
     {
-        $encoder         = new \Kasumi\Base36Encoder();
-        [$upper, $lower] = $encoder->decode($encoded);
-        $scrambled       = new \Kasumi\ScrambledValue($upper, $lower, $encoder);
-        $id              = $this->scrambler->scramble($scrambled)->toInt();
+        // config/kasumi.php で設定したエンコーダで復号する。
+        // scramble() が生成しえない文字列は \InvalidArgumentException
+        $id = $this->scrambler->unscramble($encoded);
 
         $user = User::findOrFail($id);
         // …
@@ -116,7 +120,7 @@ use Kasumi\Scrambler;
 use Kasumi\Base36Encoder;
 
 $scrambler = Scrambler::fromSalt(
-    salt: 1234567891,   // 奇数であること
+    salt: 1234567891,   // 奇数、かつ [1, 4294967295]
     encoder: new Base36Encoder(),
 );
 
@@ -125,6 +129,7 @@ echo $result;           // "00000001x73riz"  (salt=1234567891 の場合)
 
 // アンスクランブル
 $original = $scrambler->scramble($result)->toInt(); // 12345
+$original = $scrambler->unscramble((string) $result); // 12345
 ```
 
 ## カスタム Encoder
@@ -146,14 +151,16 @@ $scrambler = Scrambler::fromSalt($salt, new Base62Encoder());
 
 ## ChecksumEncoder
 
-`ChecksumEncoder` は任意の `Encoder` をラップし、改ざん検出を追加するデコレータです。内部エンコード結果から 5 文字の base36 チェックサムを生成し、次のように付加します：
+`ChecksumEncoder` は任意の `Encoder` をラップし、入力ミスや意図しない書き換えを検出するチェックサムを追加するデコレータです。内部エンコード結果から 5 文字の base36 チェックサムを生成し、次のように付加します：
 
 - **2 文字プレフィックス** — 出力の先頭に付加する簡易チェック用
 - **3 文字フィラー** — ノイズとしてボディ内の固定位置に挿入
 
 出力長は `2 + innerLength + 3`。`Base36Encoder`（14 文字）を内部に使う場合、合計 **19 文字** になります。
 
-`decode()` はこのエンコーダが生成していない文字列（長さ不正・プレフィックス改ざん・ボディ改ざん）に対して `\InvalidArgumentException` をスローします。
+`decode()` はチェックサムが一致しない文字列（長さ不正・プレフィックスの書き換え・ボディの書き換え）に対して `\InvalidArgumentException` をスローします。
+
+> **偽造対策ではありません。** チェックサムは鍵を使わないため、アルゴリズムを知っていれば（オープンソースです）誰でも任意のボディに対して正しいチェックサムを計算できます。入力ミスや素朴な書き換えは弾けますが、意図的な偽造は防げません。アクセス制御は必ずサーバーサイドの認可で行ってください。
 
 ```php
 use Kasumi\Base36Encoder;
@@ -166,9 +173,9 @@ $scrambler = Scrambler::fromSalt(salt: 1234567891, encoder: $encoder);
 $result = $scrambler->scramble(12345);
 echo $result;           // "0b00u000i001gx73riz"  (19文字、salt=1234567891 の場合)
 
-$original = $scrambler->scramble($result)->toInt(); // 12345
+$original = $scrambler->unscramble((string) $result); // 12345
 
-// 改ざんされた文字列は \InvalidArgumentException をスロー
+// チェックサムが一致しない文字列は \InvalidArgumentException をスロー
 $encoder->decode('zzzzzzzzzzzzzzzzzzzz'); // throws
 ```
 
@@ -203,9 +210,11 @@ php artisan vendor:publish --tag=kasumi-config
 
 ```php
 return [
-    'scramble_salt' => env('KASUMI_SCRAMBLE_SALT'),
+    'scramble_salt' => (int) env('KASUMI_SCRAMBLE_SALT'),
 
-    // 使用する Encoder。ChecksumEncoder に切り替えると改ざん検出が有効になります（出力19文字）。
+    // 使用する Encoder。サービスコンテナ経由で解決される。
+    // ChecksumEncoder に切り替えると入力ミス・意図しない書き換えを検出できる（出力19文字）。
+    // Encoder::class も同じエンコーダに束縛されるため、app(Encoder::class) もこの設定に従う。
     'encoder' => \Kasumi\Base36Encoder::class,
     // 'encoder' => \Kasumi\ChecksumEncoder::class,
 ];
@@ -215,10 +224,11 @@ return [
 
 - `scramble(0)` は `0` を返します（自明な固定点）。0 を渡す場合は考慮してください。
 - 有効な入力範囲：`[0, PHP_INT_MAX]`（63ビット非負整数）
-- salt は **奇数整数** でなければなりません。`kasumi:salt:generate` はこれを保証します。
+- salt は **[1, 4294967295] の範囲の奇数**（32 ビット）でなければなりません。範囲外や負の値は、黙って切り詰めずに拒否します。`kasumi:salt:generate` はこれを保証します。
+- `Base36Encoder::decode()` は `encode()` が出力する正規形（小文字 base36 の 14 文字、各 half ≤ 2³²−1）だけを受け付けます。大文字・他の文字・範囲外の値は拒否されるため、1 つの ID に複数の正しい文字列表現ができることはありません。
 - bcmath・GMP 拡張は不要です。すべての演算をネイティブ PHP 整数で処理します。
 - エンコード後の文字列は `Base36Encoder` 使用時は常に **14文字固定**（ゼロパディングされた Base36 を2分割して連結）。`ChecksumEncoder` でラップした場合は **19文字**。
-- アンスクランブルには `ScrambledValue` をそのまま `scramble()` に渡してください。中間値が `PHP_INT_MAX` を超える場合があるため、`toInt()` を経由しないでください。
+- アンスクランブルには `ScrambledValue` をそのまま `scramble()` に渡すか、文字列表現を `unscramble()` に渡してください。中間値が `PHP_INT_MAX` を超える場合があるため、`toInt()` を経由しないでください。
 
 ## ライセンス
 

@@ -12,12 +12,12 @@ namespace Kasumi;
  * If the scrambled value exceeds PHP_INT_MAX, toInt() throws OverflowException.
  * To unscramble, pass this object directly to Scrambler::scramble() — no toInt() needed.
  */
-final class ScrambledValue implements \Stringable
+final readonly class ScrambledValue implements \Stringable
 {
     public function __construct(
-        public readonly int $upper,
-        public readonly int $lower,
-        private readonly Encoder $encoder,
+        public int $upper,
+        public int $lower,
+        private Encoder $encoder,
     ) {}
 
     /**
@@ -37,6 +37,7 @@ final class ScrambledValue implements \Stringable
         return $result;
     }
 
+    #[\Override]
     public function __toString(): string
     {
         return $this->encoder->encode($this->upper, $this->lower);
