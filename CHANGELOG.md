@@ -9,13 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed (BREAKING)
 - Minimum PHP version raised from 8.2 to **8.3**. Users on PHP 8.2 should stay on `^1.0`.
+- **Laravel 12 support dropped**; `illuminate/support` is now `^13.0` (Laravel 13's own minimum is PHP 8.3). Users on Laravel 12 should stay on `^1.0`.
 - `Scrambler`, `ChecksumEncoder` and `ScrambledValue` are now `final readonly class`. Public API and behaviour are unchanged; dynamic properties can no longer be attached to their instances.
 
 ### Changed
 - Class constants now declare their types (`private const int …`), a PHP 8.3 feature that 1.0.2 had removed for 8.2 compatibility.
 - Methods that implement an interface or override a parent method carry `#[\Override]`. PHPStan's `checkMissingOverrideMethodAttribute` is enabled so a missing attribute fails CI.
-- CI matrix drops PHP 8.2 and its PHPUnit 11.5 pin; every job now uses the PHPUnit version from `composer.json`.
-- README (en/ja): requirements updated to PHP ^8.3 and Laravel ^12.0 | ^13.0.
+- CI matrix is now PHP 8.3 / 8.4 / 8.5 on Laravel 13 (PHP 8.2 / Laravel 12 jobs and the PHPUnit 11.5 pin removed); `orchestra/testbench` is `^11.0`.
+- README (en/ja): requirements updated to PHP ^8.3 and Laravel ^13.0.
 
 ## [1.0.2] - 2026-03-29
 
