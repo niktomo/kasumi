@@ -13,6 +13,7 @@ use Kasumi\Scrambler;
 
 class KasumiServiceProvider extends ServiceProvider
 {
+    #[\Override]
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../../config/kasumi.php', 'kasumi');

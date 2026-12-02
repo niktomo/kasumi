@@ -17,8 +17,9 @@ namespace Kasumi;
  */
 final class Base36Encoder implements Encoder
 {
-    private const HALF_LENGTH = 7;
+    private const int HALF_LENGTH = 7;
 
+    #[\Override]
     public function encode(int $upper, int $lower): string
     {
         return str_pad(base_convert((string) $upper, 10, 36), self::HALF_LENGTH, '0', STR_PAD_LEFT)
@@ -28,6 +29,7 @@ final class Base36Encoder implements Encoder
     /**
      * @return array{0: int, 1: int} [upper32, lower32]
      */
+    #[\Override]
     public function decode(string $s): array
     {
         return [

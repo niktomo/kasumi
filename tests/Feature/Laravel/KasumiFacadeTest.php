@@ -17,11 +17,13 @@ use Orchestra\Testbench\TestCase;
  */
 class KasumiFacadeTest extends TestCase
 {
+    #[\Override]
     protected function getPackageProviders($app): array
     {
         return [KasumiServiceProvider::class];
     }
 
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();

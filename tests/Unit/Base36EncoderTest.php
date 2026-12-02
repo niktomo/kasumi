@@ -12,6 +12,7 @@ class Base36EncoderTest extends TestCase
 {
     private Base36Encoder $encoder;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->encoder = new Base36Encoder;

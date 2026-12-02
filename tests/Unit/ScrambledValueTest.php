@@ -64,11 +64,13 @@ class ScrambledValueTest extends TestCase
         // Arrange
         $encoder = new class implements Encoder
         {
+            #[\Override]
             public function encode(int $upper, int $lower): string
             {
                 return "encoded:{$upper},{$lower}";
             }
 
+            #[\Override]
             public function decode(string $s): array
             {
                 return [0, 0];

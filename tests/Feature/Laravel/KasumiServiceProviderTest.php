@@ -17,6 +17,7 @@ use Orchestra\Testbench\TestCase;
  */
 class KasumiServiceProviderTest extends TestCase
 {
+    #[\Override]
     protected function getPackageProviders($app): array
     {
         return [KasumiServiceProvider::class];

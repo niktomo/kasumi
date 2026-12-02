@@ -13,6 +13,7 @@ class ChecksumEncoderTest extends TestCase
 {
     private ChecksumEncoder $encoder;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->encoder = new ChecksumEncoder(new Base36Encoder);

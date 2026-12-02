@@ -55,8 +55,8 @@ All arithmetic uses native PHP integers. No bcmath or GMP required.
 
 ## Requirements
 
-- PHP ^8.2
-- Laravel ^12.0
+- PHP ^8.3
+- Laravel ^12.0 | ^13.0
 
 ## Installation
 

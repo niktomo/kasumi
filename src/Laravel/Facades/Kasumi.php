@@ -15,6 +15,7 @@ use Kasumi\Scrambler;
  */
 class Kasumi extends Facade
 {
+    #[\Override]
     protected static function getFacadeAccessor(): string
     {
         return Scrambler::class;

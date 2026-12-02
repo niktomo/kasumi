@@ -12,11 +12,13 @@ class SaltGenerateCommandTest extends TestCase
 {
     private string $envPath;
 
+    #[\Override]
     protected function getPackageProviders($app): array
     {
         return [KasumiServiceProvider::class];
     }
 
+    #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
@@ -25,6 +27,7 @@ class SaltGenerateCommandTest extends TestCase
         file_put_contents($this->envPath, '');
     }
 
+    #[\Override]
     protected function tearDown(): void
     {
         unlink($this->envPath);

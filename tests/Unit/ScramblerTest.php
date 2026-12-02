@@ -12,10 +12,11 @@ use PHPUnit\Framework\TestCase;
 
 class ScramblerTest extends TestCase
 {
-    private const SALT = 3;
+    private const int SALT = 3;
 
     private Scrambler $scrambler;
 
+    #[\Override]
     protected function setUp(): void
     {
         $this->scrambler = Scrambler::fromSalt(self::SALT);

@@ -21,28 +21,29 @@ namespace Kasumi;
  *         i  i   F   i  i  i   F   i  i  i   F    i  i  i  i  i  i
  *   F = filler, i = inner char
  */
-final class ChecksumEncoder implements Encoder
+final readonly class ChecksumEncoder implements Encoder
 {
     /** Positions within the body where filler characters are inserted. */
-    private const FILLER_POSITIONS = [2, 6, 10];
+    private const array FILLER_POSITIONS = [2, 6, 10];
 
-    private const PREFIX_LENGTH = 2;
+    private const int PREFIX_LENGTH = 2;
 
-    private const FILLER_COUNT = 3;
+    private const int FILLER_COUNT = 3;
 
     /** 36^5 = 60,466,176 — number of distinct 5-char base36 strings. */
-    private const CHECKSUM_MOD = 60_466_176;
+    private const int CHECKSUM_MOD = 60_466_176;
 
-    private readonly int $innerLength;
+    private int $innerLength;
 
-    private readonly int $totalLength;
+    private int $totalLength;
 
-    public function __construct(private readonly Encoder $inner)
+    public function __construct(private Encoder $inner)
     {
         $this->innerLength = strlen($this->inner->encode(0, 0));
         $this->totalLength = self::PREFIX_LENGTH + $this->innerLength + self::FILLER_COUNT;
     }
 
+    #[\Override]
     public function encode(int $upper, int $lower): string
     {
         $inner = $this->inner->encode($upper, $lower);
@@ -58,6 +59,7 @@ final class ChecksumEncoder implements Encoder
      *
      * @throws \InvalidArgumentException if the string was not produced by this encoder
      */
+    #[\Override]
     public function decode(string $s): array
     {
         if (strlen($s) !== $this->totalLength) {

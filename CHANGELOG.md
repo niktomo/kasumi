@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - Unreleased
+
+### Changed (BREAKING)
+- Minimum PHP version raised from 8.2 to **8.3**. Users on PHP 8.2 should stay on `^1.0`.
+- `Scrambler`, `ChecksumEncoder` and `ScrambledValue` are now `final readonly class`. Public API and behaviour are unchanged; dynamic properties can no longer be attached to their instances.
+
+### Changed
+- Class constants now declare their types (`private const int …`), a PHP 8.3 feature that 1.0.2 had removed for 8.2 compatibility.
+- Methods that implement an interface or override a parent method carry `#[\Override]`. PHPStan's `checkMissingOverrideMethodAttribute` is enabled so a missing attribute fails CI.
+- CI matrix drops PHP 8.2 and its PHPUnit 11.5 pin; every job now uses the PHPUnit version from `composer.json`.
+- README (en/ja): requirements updated to PHP ^8.3 and Laravel ^12.0 | ^13.0.
+
+## [1.0.2] - 2026-03-29
+
+### Fixed
+- PHP 8.2 compatibility: removed typed class constants (PHP 8.3+ syntax) from `ChecksumEncoder` and tests.
+
+### Added
+- Laravel 13 support (`illuminate/support` `^12.0|^13.0`).
+
 ## [1.0.1] - 2026-03-28
 
 ### Changed

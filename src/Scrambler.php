@@ -23,17 +23,17 @@ namespace Kasumi;
  *
  * Note: scramble(0) = 0 (trivial fixed point — avoid passing 0 if this matters).
  */
-final class Scrambler
+final readonly class Scrambler
 {
-    private const MASK32 = 0xFFFFFFFF; // 2^32 - 1
+    private const int MASK32 = 0xFFFFFFFF; // 2^32 - 1
 
-    private readonly int $salt32;
+    private int $salt32;
 
-    private readonly int $inverseSalt32;
+    private int $inverseSalt32;
 
     public function __construct(
         int $salt,
-        private readonly Encoder $encoder = new Base36Encoder,
+        private Encoder $encoder = new Base36Encoder,
     ) {
         if ($salt % 2 === 0) {
             throw new \InvalidArgumentException("Salt must be odd, got {$salt}.");
