@@ -83,7 +83,7 @@ final readonly class ChecksumEncoder implements Encoder
     /**
      * Polynomial rolling hash mod 36^5, encoded as a 5-char base36 string.
      * Both the prefix and filler chars are derived from this single value,
-     * so tampering either part invalidates the whole.
+     * so changing either part invalidates the whole.
      */
     private function computeCheck(string $inner): string
     {

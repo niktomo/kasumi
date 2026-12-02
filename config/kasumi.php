@@ -18,7 +18,8 @@ return [
      *
      * Built-in options:
      *   \Kasumi\Base36Encoder::class    — 14-character base36 string (default)
-     *   \Kasumi\ChecksumEncoder::class  — wraps Base36Encoder; adds tamper detection (19 chars)
+     *   \Kasumi\ChecksumEncoder::class  — wraps Base36Encoder; adds a checksum that catches typos
+     *                                    and accidental changes, not forgery (19 chars)
      *
      * You may also specify any class that implements \Kasumi\Encoder.
      */
