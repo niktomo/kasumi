@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Kasumi\Laravel;
 
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\ServiceProvider;
 use Kasumi\Base36Encoder;
 use Kasumi\ChecksumEncoder;
@@ -18,22 +20,22 @@ class KasumiServiceProvider extends ServiceProvider
     {
         $this->mergeConfigFrom(__DIR__.'/../../config/kasumi.php', 'kasumi');
 
-        $this->app->singleton(Scrambler::class, function () {
-            /** @var array{scramble_salt: int, encoder?: string} $config */
-            $config = config('kasumi');
+        // Decorators such as ChecksumEncoder wrap the default Base36Encoder.
+        $this->app->when(ChecksumEncoder::class)->needs(Encoder::class)->give(Base36Encoder::class);
 
-            if (empty($config['scramble_salt'])) {
-                throw new \RuntimeException(
-                    'KASUMI_SCRAMBLE_SALT is not set. Run: php artisan kasumi:salt:generate'
-                );
-            }
+        $this->app->singleton(Encoder::class, static function (Application $app): Encoder {
+            $encoderClass = KasumiConfig::encoderClass(
+                $app->make(Repository::class)->get('kasumi.encoder', Base36Encoder::class)
+            );
 
-            $encoder = $this->resolveEncoder($config['encoder'] ?? Base36Encoder::class);
-
-            return Scrambler::fromSalt($config['scramble_salt'], $encoder);
+            return $app->make($encoderClass);
         });
 
-        $this->app->bind(Encoder::class, Base36Encoder::class);
+        $this->app->singleton(Scrambler::class, static function (Application $app): Scrambler {
+            $salt = KasumiConfig::salt($app->make(Repository::class)->get('kasumi.scramble_salt'));
+
+            return Scrambler::fromSalt($salt, $app->make(Encoder::class));
+        });
     }
 
     public function boot(): void
@@ -45,22 +47,5 @@ class KasumiServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([SaltGenerateCommand::class]);
         }
-    }
-
-    private function resolveEncoder(string $encoderClass): Encoder
-    {
-        if ($encoderClass === ChecksumEncoder::class) {
-            return new ChecksumEncoder(new Base36Encoder);
-        }
-
-        $instance = new $encoderClass;
-
-        if (! $instance instanceof Encoder) {
-            throw new \RuntimeException(
-                "kasumi.encoder [{$encoderClass}] must implement ".Encoder::class.'.'
-            );
-        }
-
-        return $instance;
     }
 }

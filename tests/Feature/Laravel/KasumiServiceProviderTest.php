@@ -6,14 +6,15 @@ namespace Kasumi\Tests\Feature\Laravel;
 
 use Illuminate\Support\Facades\Config;
 use Kasumi\ChecksumEncoder;
+use Kasumi\Encoder;
 use Kasumi\Laravel\KasumiServiceProvider;
 use Kasumi\Scrambler;
+use Kasumi\Tests\Fixtures\PrefixedEncoder;
 use Orchestra\Testbench\TestCase;
 
 /**
- * Given: KasumiServiceProvider が登録されている
- * When:  コンテナから Scrambler を解決する
- * Then:  設定に応じた Scrambler が返るか、適切な例外が投げられる
+ * KasumiServiceProvider が config・コンテナ・Scrambler をつなぐことを確認する。
+ * 設定値の場合分け（salt の範囲・不正なエンコーダ等）は Unit（KasumiConfigTest / ScramblerTest）で検証する。
  */
 class KasumiServiceProviderTest extends TestCase
 {
@@ -23,101 +24,55 @@ class KasumiServiceProviderTest extends TestCase
         return [KasumiServiceProvider::class];
     }
 
-    public function test_resolves_scrambler_with_valid_odd_salt(): void
+    public function test_configured_encoder_is_used_by_scrambler_and_bound_as_encoder(): void
     {
-        // Given
-        Config::set('kasumi.scramble_salt', 1234567891);
-
-        // When
-        $app = $this->app ?? $this->fail('Application が初期化されていること');
-        $scrambler = $app->make(Scrambler::class);
-
-        // Then
-        $this->assertInstanceOf(
-            Scrambler::class,
-            $scrambler,
-            '有効な奇数 salt を設定すると Scrambler が解決されること'
-        );
-    }
-
-    public function test_resolves_scrambler_with_checksum_encoder(): void
-    {
-        // Given
+        // Given: ChecksumEncoder を設定している
         Config::set('kasumi.scramble_salt', 1234567891);
         Config::set('kasumi.encoder', ChecksumEncoder::class);
-
-        // When
         $app = $this->app ?? $this->fail('Application が初期化されていること');
+
+        // When: 公開 ID を発行し、受け取った文字列から元に戻す
         $scrambler = $app->make(Scrambler::class);
-        $encoded = (string) $scrambler->scramble(12345);
+        $id = $scrambler->unscramble((string) $scrambler->scramble(12345));
 
         // Then
+        $this->assertSame(12345, $id, '設定したエンコーダで発行した公開 ID が元の ID に戻ること');
         $this->assertInstanceOf(
-            Scrambler::class,
-            $scrambler,
-            'encoder に ChecksumEncoder を指定すると Scrambler が解決されること'
-        );
-        $this->assertSame(
-            19,
-            strlen($encoded),
-            'ChecksumEncoder を使うとエンコード結果が19文字になること'
+            ChecksumEncoder::class,
+            $app->make(Encoder::class),
+            'Encoder をコンテナから解決すると、設定で選んだエンコーダが返ること'
         );
     }
 
-    public function test_throws_runtime_exception_when_encoder_is_invalid(): void
+    public function test_custom_encoder_is_resolved_through_the_container(): void
     {
-        // Given: Encoder を実装しないクラスを指定
+        // Given: コンストラクタに依存を持つ利用者定義のエンコーダを設定している
         Config::set('kasumi.scramble_salt', 1234567891);
-        Config::set('kasumi.encoder', \stdClass::class);
+        Config::set('kasumi.encoder', PrefixedEncoder::class);
+        $app = $this->app ?? $this->fail('Application が初期化されていること');
+
+        // When
+        $encoded = (string) $app->make(Scrambler::class)->scramble(12345);
+
+        // Then
+        $this->assertStringStartsWith(
+            'u',
+            $encoded,
+            '利用者定義のエンコーダが依存を注入されたうえで Scrambler に使われること'
+        );
+    }
+
+    public function test_resolving_scrambler_without_salt_fails_with_setup_instructions(): void
+    {
+        // Given: .env に KASUMI_SCRAMBLE_SALT が無い（(int) env() は 0）
+        Config::set('kasumi.scramble_salt', 0);
+        $app = $this->app ?? $this->fail('Application が初期化されていること');
 
         // Then
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessageMatches('/must implement/');
+        $this->expectExceptionMessage('KASUMI_SCRAMBLE_SALT is not set. Run: php artisan kasumi:salt:generate');
 
         // When
-        $app = $this->app ?? $this->fail('Application が初期化されていること');
-        $app->make(Scrambler::class);
-    }
-
-    public function test_throws_runtime_exception_when_salt_is_not_set(): void
-    {
-        // Given
-        Config::set('kasumi.scramble_salt', null);
-
-        // Then (expectException は Act の前に宣言する必要がある)
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessageMatches('/KASUMI_SCRAMBLE_SALT is not set/');
-
-        // When
-        $app = $this->app ?? $this->fail('Application が初期化されていること');
-        $app->make(Scrambler::class);
-    }
-
-    public function test_throws_runtime_exception_when_salt_is_zero(): void
-    {
-        // Given: 0 は empty() で true になるため未設定扱い
-        Config::set('kasumi.scramble_salt', 0);
-
-        // Then (expectException は Act の前に宣言する必要がある)
-        $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessageMatches('/KASUMI_SCRAMBLE_SALT is not set/');
-
-        // When
-        $app = $this->app ?? $this->fail('Application が初期化されていること');
-        $app->make(Scrambler::class);
-    }
-
-    public function test_throws_invalid_argument_when_salt_is_even(): void
-    {
-        // Given: 偶数は Scrambler が拒否する
-        Config::set('kasumi.scramble_salt', 4);
-
-        // Then (expectException は Act の前に宣言する必要がある)
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessageMatches('/Salt must be odd/');
-
-        // When
-        $app = $this->app ?? $this->fail('Application が初期化されていること');
         $app->make(Scrambler::class);
     }
 }

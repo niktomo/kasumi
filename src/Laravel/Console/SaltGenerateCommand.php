@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kasumi\Laravel\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Filesystem\Filesystem;
 
 class SaltGenerateCommand extends Command
 {
@@ -24,35 +25,28 @@ class SaltGenerateCommand extends Command
             return self::SUCCESS;
         }
 
+        $files = $this->laravel->make(Filesystem::class);
         $envPath = $this->laravel->basePath('.env');
 
-        if (! file_exists($envPath)) {
+        if (! $files->exists($envPath)) {
             $this->error('.env file not found: '.$envPath);
 
             return self::FAILURE;
         }
 
-        $current = file_get_contents($envPath);
-        assert(is_string($current));
+        $current = $files->get($envPath);
 
-        if (str_contains($current, 'KASUMI_SCRAMBLE_SALT=')) {
+        if (EnvFile::hasSalt($current)) {
             $this->warn('WARNING: Changing the salt will invalidate all existing scrambled values.');
 
-            if (! $this->option('force')) {
-                if (! $this->confirm('KASUMI_SCRAMBLE_SALT already exists in .env. Overwrite?')) {
-                    $this->info('Aborted.');
+            if (! $this->option('force') && ! $this->confirm('KASUMI_SCRAMBLE_SALT already exists in .env. Overwrite?')) {
+                $this->info('Aborted.');
 
-                    return self::SUCCESS;
-                }
+                return self::SUCCESS;
             }
         }
 
-        $new = str_contains($current, 'KASUMI_SCRAMBLE_SALT=')
-            ? preg_replace('/^KASUMI_SCRAMBLE_SALT=.*/m', 'KASUMI_SCRAMBLE_SALT='.$salt, $current)
-            : $current.PHP_EOL.'KASUMI_SCRAMBLE_SALT='.$salt.PHP_EOL;
-
-        assert(is_string($new));
-        file_put_contents($envPath, $new);
+        $files->put($envPath, EnvFile::withSalt($current, $salt));
 
         $this->info('KASUMI_SCRAMBLE_SALT set successfully.');
 

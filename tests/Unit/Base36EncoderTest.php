@@ -78,13 +78,42 @@ class Base36EncoderTest extends TestCase
         ];
     }
 
-    public function test_decode_all_zeros_returns_zero(): void
+    #[DataProvider('nonCanonicalStrings')]
+    public function test_decode_rejects_non_canonical_string(string $input): void
+    {
+        // Assert
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid encoded ID.');
+
+        // Act
+        $this->encoder->decode($input);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function nonCanonicalStrings(): array
+    {
+        // 同じ ID を表す別表記・範囲外の値を受け付けると、公開 ID をキーにした処理をすり抜けられる
+        return [
+            'empty' => [''],
+            'too short' => ['0000000000000'],
+            'too long' => ['000000000000000'],
+            'uppercase' => ['00000000SQQ3UO'],
+            'invalid characters' => ['!!000000sqq3uo'],
+            'trailing newline' => ["00000000sqq3uo\n"],
+            'leading space' => [' 0000000sqq3uo'],
+            'upper half exceeds 2^32-1' => ['1z141z40000000'],
+            'upper half all z' => ['zzzzzzz0000000'],
+            'lower half exceeds 2^32-1' => ['00000001z141z4'],
+        ];
+    }
+
+    public function test_decode_accepts_maximum_halves(): void
     {
         // Act
-        [$upper, $lower] = $this->encoder->decode('00000000000000');
+        [$upper, $lower] = $this->encoder->decode('1z141z31z141z3');
 
         // Assert
-        $this->assertSame(0, $upper, '全ゼロ文字列を decode すると upper が 0 になること');
-        $this->assertSame(0, $lower, '全ゼロ文字列を decode すると lower が 0 になること');
+        $this->assertSame(0xFFFFFFFF, $upper, '上位 half が 2^32-1 ちょうどなら受け付けること');
+        $this->assertSame(0xFFFFFFFF, $lower, '下位 half が 2^32-1 ちょうどなら受け付けること');
     }
 }

@@ -6,6 +6,7 @@ namespace Kasumi\Tests\Unit;
 
 use Kasumi\Base36Encoder;
 use Kasumi\ChecksumEncoder;
+use Kasumi\Encoder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -22,19 +23,6 @@ class ChecksumEncoderTest extends TestCase
     // -------------------------------------------------------------------------
     // 出力長
     // -------------------------------------------------------------------------
-
-    public function test_encoded_string_is_19_chars(): void
-    {
-        // Act
-        $encoded = $this->encoder->encode(0, 12345);
-
-        // Assert
-        $this->assertSame(
-            19,
-            strlen($encoded),
-            'Base36Encoder(14文字) をラップした ChecksumEncoder の出力が常に19文字であること'
-        );
-    }
 
     #[DataProvider('roundTripValues')]
     public function test_encoded_string_is_always_19_chars(int $upper, int $lower): void
@@ -109,87 +97,85 @@ class ChecksumEncoderTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
-    // decode: 不正な長さ
+    // decode: 不正な入力の拒否
     // -------------------------------------------------------------------------
 
-    public function test_decode_throws_on_wrong_length(): void
-    {
-        // Assert
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid encoded ID.');
-
-        // Act — 18文字（1文字短い）
-        $this->encoder->decode('0000000000000000000');
-    }
-
-    public function test_decode_throws_on_too_short_string(): void
+    #[DataProvider('wrongLengthStrings')]
+    public function test_decode_rejects_string_of_wrong_length(string $input): void
     {
         // Assert
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Invalid encoded ID.');
 
         // Act
-        $this->encoder->decode('abc');
+        $this->encoder->decode($input);
     }
 
-    public function test_decode_throws_on_empty_string(): void
+    /** @return array<string, array{0: string}> */
+    public static function wrongLengthStrings(): array
     {
-        // Assert
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid encoded ID.');
-
-        // Act
-        $this->encoder->decode('');
+        return [
+            'empty' => [''],
+            'too short' => ['abc'],
+            'one character short' => [str_repeat('0', 18)],
+            'one character long' => [str_repeat('0', 20)],
+        ];
     }
 
-    // -------------------------------------------------------------------------
-    // decode: チェックサム改ざん検出
-    // -------------------------------------------------------------------------
-
-    public function test_decode_throws_on_tampered_prefix(): void
+    /**
+     * 仕様: 正しい出力のどの 1 文字を書き換えても拒否される（プレフィックス・フィラー・本体の配置に依存しない）。
+     */
+    #[DataProvider('everyPosition')]
+    public function test_decode_rejects_any_single_character_change(int $position): void
     {
         // Arrange
-        $valid = $this->encoder->encode(0, 42);
-        // 先頭2文字（プレフィックス）を書き換え
-        $tampered = 'zz'.substr($valid, 2);
+        $changed = $this->encoder->encode(0, 12345);
+        $changed[$position] = $changed[$position] === 'z' ? '0' : 'z';
 
         // Assert
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Invalid encoded ID.');
 
         // Act
-        $this->encoder->decode($tampered);
+        $this->encoder->decode($changed);
     }
 
-    public function test_decode_throws_on_tampered_filler_at_position_2(): void
+    /** @return array<string, array{0: int}> */
+    public static function everyPosition(): array
     {
-        // Arrange
-        $valid = $this->encoder->encode(0, 42);
-        // ボディ内 pos=2（フィラー位置）を書き換え: prefix(2) + body[2] = index 4
-        $index = 4;
-        $tampered = substr($valid, 0, $index).($valid[$index] === 'z' ? '0' : 'z').substr($valid, $index + 1);
+        $cases = [];
 
-        // Assert
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage('Invalid encoded ID.');
+        foreach (range(0, 18) as $position) {
+            $cases["position {$position}"] = [$position];
+        }
 
-        // Act
-        $this->encoder->decode($tampered);
+        return $cases;
     }
 
-    public function test_decode_throws_on_tampered_body_inner_char(): void
+    public function test_decode_rejects_non_canonical_body_even_with_matching_checksum(): void
     {
-        // Arrange
-        $valid = $this->encoder->encode(0, 12345);
-        // ボディ内 pos=0（内部エンコード文字）を書き換え: prefix(2) + body[0] = index 2
-        $index = 2;
-        $tampered = substr($valid, 0, $index).($valid[$index] === 'z' ? '0' : 'z').substr($valid, $index + 1);
+        // Arrange — チェックサムは公開アルゴリズムなので、大文字の本体にも正しいチェックサムを付けられる
+        $uppercaseInner = new ChecksumEncoder(new class implements Encoder
+        {
+            #[\Override]
+            public function encode(int $upper, int $lower): string
+            {
+                return strtoupper((new Base36Encoder)->encode($upper, $lower));
+            }
+
+            #[\Override]
+            public function decode(string $s): array
+            {
+                return [0, 0];
+            }
+        });
+        $forged = $uppercaseInner->encode(0, 12345);
 
         // Assert
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Invalid encoded ID.');
 
         // Act
-        $this->encoder->decode($tampered);
+        $this->encoder->decode($forged);
     }
 }

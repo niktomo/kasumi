@@ -9,7 +9,8 @@ use Kasumi\ScrambledValue;
 use Kasumi\Scrambler;
 
 /**
- * @method static ScrambledValue scramble(int $n)
+ * @method static ScrambledValue scramble(int|ScrambledValue $n)
+ * @method static int unscramble(string $encoded)
  *
  * @see Scrambler
  */

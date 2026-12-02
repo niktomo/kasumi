@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Kasumi\Tests\Unit;
 
 use Kasumi\Base36Encoder;
+use Kasumi\ChecksumEncoder;
 use Kasumi\ScrambledValue;
 use Kasumi\Scrambler;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,15 +21,6 @@ class ScramblerTest extends TestCase
     protected function setUp(): void
     {
         $this->scrambler = Scrambler::fromSalt(self::SALT);
-    }
-
-    public function test_scramble_returns_scrambled_value(): void
-    {
-        // Act
-        $result = $this->scrambler->scramble(42);
-
-        // Assert
-        $this->assertInstanceOf(ScrambledValue::class, $result, 'ScrambledValue が返ること');
     }
 
     /** @param non-negative-int $n */
@@ -167,5 +159,109 @@ class ScramblerTest extends TestCase
             $unscrambled->toInt(),
             'ScrambledValue を引数に渡すと元の値に戻ること'
         );
+    }
+
+    #[DataProvider('invalidSalts')]
+    public function test_constructor_rejects_invalid_salt(int $salt, string $expectedMessage): void
+    {
+        // Assert
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches($expectedMessage);
+
+        // Act
+        Scrambler::fromSalt($salt);
+    }
+
+    /** @return array<string, array{0: int, 1: string}> */
+    public static function invalidSalts(): array
+    {
+        // 32bit を超える salt は下位 32bit に切り詰められ、別の salt と同じ結果になってしまう
+        return [
+            'even' => [4, '/Salt must be odd/'],
+            'negative odd' => [-1, '/Salt must be in \[1, 4294967295\]/'],
+            'just above 2^32-1' => [0x100000001, '/Salt must be in \[1, 4294967295\]/'],
+            'PHP_INT_MAX' => [PHP_INT_MAX, '/Salt must be in \[1, 4294967295\]/'],
+        ];
+    }
+
+    #[DataProvider('boundarySalts')]
+    public function test_constructor_accepts_32bit_boundary_salt(int $salt): void
+    {
+        // Act
+        $scrambler = Scrambler::fromSalt($salt);
+
+        // Assert
+        $this->assertSame(
+            42,
+            $scrambler->scramble($scrambler->scramble(42))->toInt(),
+            "salt={$salt}（32bit の境界）でも生成でき involution が成立すること"
+        );
+    }
+
+    /** @return array<string, array{0: int}> */
+    public static function boundarySalts(): array
+    {
+        return [
+            'minimum' => [1],
+            'maximum' => [0xFFFFFFFF],
+        ];
+    }
+
+    /** @param non-negative-int $n */
+    #[DataProvider('integers')]
+    public function test_unscramble_returns_original_integer(int $n): void
+    {
+        // Arrange
+        $encoded = (string) $this->scrambler->scramble($n);
+
+        // Act
+        $result = $this->scrambler->unscramble($encoded);
+
+        // Assert
+        $this->assertSame($n, $result, "エンコード済み文字列 {$encoded} から元の {$n} に戻ること");
+    }
+
+    public function test_unscramble_decodes_with_the_scramblers_own_encoder(): void
+    {
+        // Arrange
+        $scrambler = Scrambler::fromSalt(self::SALT, new ChecksumEncoder(new Base36Encoder));
+        $encoded = (string) $scrambler->scramble(12345);
+
+        // Act
+        $result = $scrambler->unscramble($encoded);
+
+        // Assert
+        $this->assertSame(
+            12345,
+            $result,
+            'ChecksumEncoder を設定した Scrambler は 19 文字の文字列をそのまま復元できること'
+        );
+    }
+
+    public function test_unscramble_rejects_non_canonical_string(): void
+    {
+        // Arrange
+        $uppercased = strtoupper((string) $this->scrambler->scramble(42));
+
+        // Assert
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid encoded ID.');
+
+        // Act
+        $this->scrambler->unscramble($uppercased);
+    }
+
+    public function test_unscramble_rejects_string_that_does_not_map_to_a_php_int(): void
+    {
+        // Arrange — 元の値の上位 half が 2^31 以上 = PHP_INT_MAX を超える。scramble(int) からは生成されない文字列
+        $encoder = new Base36Encoder;
+        $forged = (string) $this->scrambler->scramble(new ScrambledValue(0x80000000, 0, $encoder));
+
+        // Assert
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('Invalid encoded ID.');
+
+        // Act
+        $this->scrambler->unscramble($forged);
     }
 }

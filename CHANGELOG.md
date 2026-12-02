@@ -11,12 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Minimum PHP version raised from 8.2 to **8.3**. Users on PHP 8.2 should stay on `^1.0`.
 - **Laravel 12 support dropped**; `illuminate/support` is now `^13.0` (Laravel 13's own minimum is PHP 8.3). Users on Laravel 12 should stay on `^1.0`.
 - `Scrambler`, `ChecksumEncoder` and `ScrambledValue` are now `final readonly class`. Public API and behaviour are unchanged; dynamic properties can no longer be attached to their instances.
+- `Base36Encoder::decode()` accepts only the canonical form produced by `encode()` — exactly 14 lowercase base36 characters, each half ≤ 2³²−1 — and throws `InvalidArgumentException('Invalid encoded ID.')` otherwise. Previously uppercase letters, other characters (ignored with a deprecation notice) and out-of-range halves were accepted, so one ID had several valid string forms.
+- The salt must be an odd integer in **[1, 4294967295]**. Larger and negative values used to be silently truncated to 32 bits, making different salts produce identical output; they are now rejected.
+- The `Encoder` container binding now follows `kasumi.encoder` (it was always `Base36Encoder`), and the configured encoder is resolved through the container.
+
+### Added
+- `Scrambler::unscramble(string $encoded): int` (also on the `Kasumi` facade) restores an integer from its string form with the scrambler's own encoder. It throws `InvalidArgumentException` for strings that `scramble()` could not have produced.
+- Custom encoders with constructor dependencies can be set in `kasumi.encoder`; decorators such as `ChecksumEncoder` receive `Base36Encoder` as their inner encoder through contextual binding.
+
+### Fixed
+- `kasumi:salt:generate` only treats an active `KASUMI_SCRAMBLE_SALT=` line as an existing salt (commented-out lines and keys such as `OLD_KASUMI_SCRAMBLE_SALT` are ignored) and no longer inserts a blank line when appending. It no longer relies on `assert()`.
 
 ### Changed
 - Class constants now declare their types (`private const int …`), a PHP 8.3 feature that 1.0.2 had removed for 8.2 compatibility.
 - Methods that implement an interface or override a parent method carry `#[\Override]`. PHPStan's `checkMissingOverrideMethodAttribute` is enabled so a missing attribute fails CI.
 - CI matrix is now PHP 8.3 / 8.4 / 8.5 on Laravel 13 (PHP 8.2 / Laravel 12 jobs and the PHPUnit 11.5 pin removed); `orchestra/testbench` is `^11.0`.
-- README (en/ja): requirements updated to PHP ^8.3 and Laravel ^13.0.
+- README (en/ja): requirements updated to PHP ^8.3 and Laravel ^13.0; the dependency-injection example uses `unscramble()` instead of decoding by hand with a fixed `Base36Encoder`.
+- `ChecksumEncoder` is documented as catching typos and accidental modification, not forgery: the checksum is not keyed, so anyone who knows the algorithm can compute it.
+- Tests: Unit tests verify behaviour only (no reading of public properties, no reliance on the checksum's internal layout — every single-character change is checked); Feature tests cover wiring only, with case analysis moved to Unit tests.
 
 ## [1.0.2] - 2026-03-29
 
