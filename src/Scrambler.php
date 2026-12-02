@@ -149,13 +149,14 @@ final readonly class Scrambler
 
     /**
      * Compute modular inverse of $a mod 2^32 via Newton–Raphson lifting.
-     * Requires $a to be odd. Runs 31 iterations (correct mod 2^32).
+     * Requires $a to be odd. For odd $a, $a * $a ≡ 1 (mod 8), so $b = $a starts correct to
+     * 3 bits, and each iteration doubles the correct bits: 3 → 6 → 12 → 24 → 48 ≥ 32.
      */
     private function computeInverse32(int $a): int
     {
         $b = $a & self::MASK32;
 
-        for ($i = 0; $i < 31; $i++) {
+        for ($i = 0; $i < 4; $i++) {
             $sub = (2 - $this->mulmod32($a, $b) + self::MASK32 + 1) & self::MASK32;
             $b = $this->mulmod32($b, $sub);
         }
