@@ -6,6 +6,7 @@ namespace Kasumi\Tests\Feature\Laravel;
 
 use Illuminate\Support\Facades\Config;
 use Kasumi\ChecksumEncoder;
+use Kasumi\Encoder;
 use Kasumi\Laravel\KasumiServiceProvider;
 use Kasumi\Scrambler;
 use Orchestra\Testbench\TestCase;
@@ -61,6 +62,22 @@ class KasumiServiceProviderTest extends TestCase
             strlen($encoded),
             'ChecksumEncoder を使うとエンコード結果が19文字になること'
         );
+    }
+
+    public function test_injected_encoder_reads_back_what_the_scrambler_writes_with_the_configured_encoder(): void
+    {
+        // Given: encoder に ChecksumEncoder を設定し、Scrambler で 1 つエンコードした
+        Config::set('kasumi.scramble_salt', 1234567891);
+        Config::set('kasumi.encoder', ChecksumEncoder::class);
+        $app = $this->app ?? $this->fail('Application が初期化されていること');
+        $encoded = (string) $app->make(Scrambler::class)->scramble(12345);
+
+        // When: Encoder を型指定で解決し、その文字列を読み戻して書き直す
+        $encoder = $app->make(Encoder::class);
+        [$upper, $lower] = $encoder->decode($encoded);
+
+        // Then
+        $this->assertSame($encoded, $encoder->encode($upper, $lower), '解決した Encoder が設定どおりのエンコーダで、Scrambler の出力をそのまま読み書きできること');
     }
 
     public function test_throws_runtime_exception_when_encoder_is_invalid(): void

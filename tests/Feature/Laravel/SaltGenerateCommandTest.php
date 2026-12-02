@@ -93,6 +93,21 @@ class SaltGenerateCommandTest extends TestCase
         );
     }
 
+    public function test_salt_is_written_when_env_only_has_a_commented_out_line(): void
+    {
+        // Given: .env にはコメントアウトされた salt 行だけがある
+        $env = '# KASUMI_SCRAMBLE_SALT=1234567891'.PHP_EOL;
+        file_put_contents($this->envPath, $env);
+
+        // When
+        $this->runArtisan('kasumi:salt:generate')->assertSuccessful()->run();
+
+        // Then
+        $content = (string) file_get_contents($this->envPath);
+        $this->assertSame(1, preg_match_all('/^KASUMI_SCRAMBLE_SALT=\d+$/m', $content), '有効な KASUMI_SCRAMBLE_SALT 行がちょうど 1 行書き込まれること');
+        $this->assertStringStartsWith($env, $content, 'コメント行はそのまま残ること');
+    }
+
     public function test_force_option_overwrites_existing_salt(): void
     {
         // Given

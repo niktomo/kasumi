@@ -32,7 +32,15 @@ class KasumiServiceProvider extends ServiceProvider
             return Scrambler::fromSalt($config['scramble_salt'], $encoder);
         });
 
-        $this->app->bind(Encoder::class, Base36Encoder::class);
+        // The same encoder the Scrambler uses, so an injected Encoder reads what it writes
+        $this->app->bind(Encoder::class, function (): Encoder {
+            $encoderClass = config('kasumi.encoder') ?? Base36Encoder::class;
+            if (! is_string($encoderClass)) {
+                throw new \RuntimeException('kasumi.encoder must be a class name.');
+            }
+
+            return $this->resolveEncoder($encoderClass);
+        });
     }
 
     public function boot(): void

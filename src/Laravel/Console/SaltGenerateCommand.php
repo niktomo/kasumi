@@ -35,7 +35,10 @@ class SaltGenerateCommand extends Command
         $current = file_get_contents($envPath);
         assert(is_string($current));
 
-        if (str_contains($current, 'KASUMI_SCRAMBLE_SALT=')) {
+        // Only an active line counts: a commented-out line or a key such as OLD_KASUMI_SCRAMBLE_SALT does not
+        $hasSalt = preg_match('/^KASUMI_SCRAMBLE_SALT=.*$/m', $current) === 1;
+
+        if ($hasSalt) {
             $this->warn('WARNING: Changing the salt will invalidate all existing scrambled values.');
 
             if (! $this->option('force')) {
@@ -47,7 +50,7 @@ class SaltGenerateCommand extends Command
             }
         }
 
-        $new = str_contains($current, 'KASUMI_SCRAMBLE_SALT=')
+        $new = $hasSalt
             ? preg_replace('/^KASUMI_SCRAMBLE_SALT=.*/m', 'KASUMI_SCRAMBLE_SALT='.$salt, $current)
             : $current.PHP_EOL.'KASUMI_SCRAMBLE_SALT='.$salt.PHP_EOL;
 
