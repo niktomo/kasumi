@@ -58,6 +58,8 @@ f(f(x)) = x  （x が [0, PHP_INT_MAX] の全ての値について）
 - PHP ^8.3（8.3 / 8.4 / 8.5 / 8.6 でテスト済み）
 - Laravel ^13.0
 
+PHP 8.2 や Laravel 12 では 1.x を使ってください: `composer require niktomo/kasumi:^1.0`
+
 ## インストール
 
 ```bash

@@ -5,7 +5,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-02
+
+Includes the fixes released in 1.0.3.
 
 ### Changed (BREAKING)
 - Minimum PHP version raised from 8.2 to **8.3**. Users on PHP 8.2 should stay on `^1.0`.
@@ -31,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README (en/ja): requirements updated to PHP ^8.3 (tested on 8.3–8.6) and Laravel ^13.0; the dependency-injection example uses `unscramble()` instead of decoding by hand with a fixed `Base36Encoder`.
 - `ChecksumEncoder` is documented as catching typos and accidental modification, not forgery: the checksum is not keyed, so anyone who knows the algorithm can compute it.
 - Tests: Unit tests verify behaviour only (no reading of public properties, no reliance on the checksum's internal layout — every single-character change is checked); Feature tests cover wiring only, with case analysis moved to Unit tests. Test methods use the `#[Test]` attribute instead of the `test_` prefix.
+
+## [1.0.3] - 2026-12-02
+
+### Fixed
+- `Encoder` was always bound to `Base36Encoder` while the `Scrambler` used `kasumi.encoder`. With `ChecksumEncoder` configured, an injected `Encoder` silently decoded the `Scrambler`'s 19-character strings into other values. `Encoder` now resolves the configured class; the `Scrambler` resolves its encoder as before, so scrambled strings do not change.
+- `kasumi:salt:generate` only treats an active `KASUMI_SCRAMBLE_SALT=` line as existing. A commented-out line made it warn that the salt would change, ask for confirmation, and then replace nothing while reporting success; the salt is now appended.
+
+### Changed
+- CI also runs on the `1.x` maintenance branch.
 
 ## [1.0.2] - 2026-03-29
 

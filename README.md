@@ -58,6 +58,8 @@ All arithmetic uses native PHP integers. No bcmath or GMP required.
 - PHP ^8.3 (tested on 8.3, 8.4, 8.5 and 8.6)
 - Laravel ^13.0
 
+On PHP 8.2 or Laravel 12, use the 1.x line: `composer require niktomo/kasumi:^1.0`.
+
 ## Installation
 
 ```bash
