@@ -26,9 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Scrambler` computes the salt's modular inverse in 4 Newton iterations instead of 31; 4 already fix all 32 bits, so the output is unchanged.
 - Class constants now declare their types (`private const int …`), a PHP 8.3 feature that 1.0.2 had removed for 8.2 compatibility.
 - Methods that implement an interface or override a parent method carry `#[\Override]`. PHPStan's `checkMissingOverrideMethodAttribute` is enabled so a missing attribute fails CI.
-- CI matrix is now PHP 8.3 / 8.4 / 8.5 on Laravel 13 (PHP 8.2 / Laravel 12 jobs and the PHPUnit 11.5 pin removed); `orchestra/testbench` is `^11.0`; `phpunit/phpunit` is `^12.5|^13.0`: PHPUnit 13 needs PHP 8.4.1+, so PHP 8.3 runs PHPUnit 12.5 and PHP 8.4 / 8.5 run PHPUnit 13.
+- CI matrix is now PHP 8.3 / 8.4 / 8.5 / 8.6 on Laravel 13 (PHP 8.2 / Laravel 12 jobs and the PHPUnit 11.5 pin removed); `orchestra/testbench` is `^11.0`; `phpunit/phpunit` is `^12.5|^13.0`: PHPUnit 13 needs PHP 8.4.1+, so PHP 8.3 runs PHPUnit 12.5 and PHP 8.4 / 8.5 run PHPUnit 13.
 - Pint enforces `declare_strict_types`, so a PHP file without `declare(strict_types=1)` fails `pint --test` in CI and `pint` adds it. `config/kasumi.php`, the only file without it, now declares it.
-- README (en/ja): requirements updated to PHP ^8.3 and Laravel ^13.0; the dependency-injection example uses `unscramble()` instead of decoding by hand with a fixed `Base36Encoder`.
+- README (en/ja): requirements updated to PHP ^8.3 (tested on 8.3–8.6) and Laravel ^13.0; the dependency-injection example uses `unscramble()` instead of decoding by hand with a fixed `Base36Encoder`.
 - `ChecksumEncoder` is documented as catching typos and accidental modification, not forgery: the checksum is not keyed, so anyone who knows the algorithm can compute it.
 - Tests: Unit tests verify behaviour only (no reading of public properties, no reliance on the checksum's internal layout — every single-character change is checked); Feature tests cover wiring only, with case analysis moved to Unit tests. Test methods use the `#[Test]` attribute instead of the `test_` prefix.
 
